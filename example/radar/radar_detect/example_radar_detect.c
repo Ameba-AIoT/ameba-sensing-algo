@@ -12,7 +12,6 @@
 #define STATIC_REMOVE_SAMPLE_NUM  13      /* samples per frame after static removal */
 #define RADAR_DEFAULT_FRAME_NUM   32      /* default frame count */
 #define RADAR_IQ_DATA_BYTES       4       /* sizeof(struct rtw_radar_iq_data) = 2 * sizeof(s16) */
-#define RADAR_SUSTAINED_TIME_S    10      /* s, hold time after target lost before dis_trk is cleared */
 
 struct radar_report_ring_priv g_radar_rpt_priv = {0};
 rtos_sema_t radar_ready_sema = NULL;
@@ -271,8 +270,10 @@ static void radar_detect_thread(void *param)
 	struct rtw_radar_action_parm act_param = {0};
 	struct radar_report_data *radar_rpt_pkt = NULL;
 	u8 radar_report_valid = FALSE;
-	struct wifi_radar_cfg radar_cfg = {.sustained_time = RADAR_SUSTAINED_TIME_S};
 	struct wifi_radar_result radar_res;
+#ifdef CONFIG_RADAR_M_FRIDGE_SCENE
+	bool light_on_last = false;
+#endif
 
 	while (!wifi_is_running(STA_WLAN_INDEX)) {
 		rtos_time_delay_ms(2000);  /* 2s */
@@ -301,9 +302,7 @@ static void radar_detect_thread(void *param)
 	act_param.trig_period = 15;    /* unit ms */
 	act_param.channel = 7;         /* recommended default center frequency */
 
-	if (wifi_radar_set_cfg(&radar_cfg) != RTK_SUCCESS) {
-		RTK_LOGE(NOTAG, "[radar] set cfg fail\n");
-	}
+	example_radar_cfg();
 	if (wifi_radar_algo_init() != RTK_SUCCESS) {
 		RTK_LOGE(NOTAG, "[radar] algo init fail\n");
 	}
@@ -351,6 +350,11 @@ static void radar_detect_thread(void *param)
 					radar_split_milli(radar_res.dis_trk, &ds, &di, &df);
 					radar_split_milli(radar_res.rssi, &rs, &ri, &rf);
 					RTK_LOGA(NOTAG, "[radar] dis_trk = %s%d.%03d m, is_human = %d, rssi = %s%d.%03d dBm\r\n", ds, di, df, radar_res.is_human, rs, ri, rf);
+#else
+					if (radar_res.light_on != light_on_last) {
+						light_on_last = radar_res.light_on;
+						RTK_LOGA(NOTAG, "[radar] light_on = %d\r\n", radar_res.light_on);
+					}
 #endif
 				}
 			} else {

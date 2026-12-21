@@ -37,5 +37,7 @@ struct radar_report_ring_priv {
 void example_radar_detect_report_cb(u8 *evt_info);
 void example_radar_detect_show(struct radar_report_data *radar_rpt_pkt);
 void example_radar_detect(void);
+/* Scene specific algorithm config example, example_radar_cfg_<scene>.c */
+void example_radar_cfg(void);
 
 #endif //#ifndef __EXAMPLE_RADAR_DETECT_H__
