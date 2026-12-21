@@ -15,7 +15,7 @@ None
 	```
 2. Use menuconfig and select `CONFIG WIFI`->`Enable WIFI RADAR`.
 
-3. Radar scene: default is `General scene`. For other scenes (e.g. M fridge) add `CONFIG_RADAR_M_FRIDGE_SCENE=y` to `prj.conf`.
+3. Radar scene: select by the `RADAR scene` choice in menuconfig, or add `CONFIG_RADAR_<SCENE>_SCENE=y` to `prj.conf`.
 
 4. Build and Download:
    * Refer to the SDK Examples section of the online documentation to generate images [cmd: `./ameba.py build -a radar_detect`].
@@ -26,13 +26,15 @@ None
 
 # API usage
 
-The algorithm API is declared in `component/sensing_algo/include/wifi_radar_api.h`:
+The algorithm API is declared in `component/sensing_algo/include/wifi_radar_api.h`, `struct wifi_radar_cfg` is scene specific
+(`wifi_radar_cfg_<scene>.h`), see `example_radar_cfg_<scene>.c` for the config example and `radar_cfg_<scene>.md` for the parameter description of each scene:
 
 ```C
-struct wifi_radar_cfg cfg = {.sustained_time = 10};   /* s, 0~60, General scene only */
+struct wifi_radar_cfg cfg;
 struct wifi_radar_result res;
 
-wifi_radar_set_cfg(&cfg);       /* once, may be called again at any time */
+wifi_radar_get_cfg(&cfg);       /* get first, then modify the fields needed */
+wifi_radar_set_cfg(&cfg);       /* may be called again at any time */
 wifi_radar_algo_init();         /* before radar enable */
 /* for each assembled radar report */
 wifi_radar_rpt_hdl(buf, aagc_gain, dagc_gain);
@@ -42,7 +44,6 @@ if (wifi_radar_get_result(&res) == RTK_SUCCESS) {
 wifi_radar_algo_deinit();       /* after radar disable */
 ```
 
-* `sustained_time`: after the target is lost, `dis_trk` keeps the kalman prediction for this time, then is cleared to 0.
 * `dis_trk` is 0 when no track; `rssi` is -100 dBm when no near target in the window.
 * All APIs must be called from the thread that calls `wifi_radar_rpt_hdl`.
 

@@ -5,7 +5,7 @@
  */
 
 /* WiFi radar algorithm public API. Typical flow (see example radar_detect):
- *   wifi_radar_set_cfg() -> wifi_radar_algo_init() -> radar enable (wifi_radar_config)
+ *   wifi_radar_get_cfg() / wifi_radar_set_cfg() -> wifi_radar_algo_init() -> radar enable (wifi_radar_config)
  *   -> per assembled report: wifi_radar_rpt_hdl() then wifi_radar_get_result()
  *   -> radar disable -> wifi_radar_algo_deinit()
  * All APIs must be called from the same thread that calls wifi_radar_rpt_hdl() (no locking inside). */
@@ -14,13 +14,14 @@
 #define __WIFI_RADAR_API_H__
 
 #include "basic_types.h"
+#include "platform_autoconf.h"
 
-#define RADAR_SUSTAINED_TIME_MAX	60	/* s */
-
-struct wifi_radar_cfg {
-	u8 sustained_time;	/* s, 0~RADAR_SUSTAINED_TIME_MAX: hold time from target lost until dis_trk is cleared;
-				 * 0 = clear as soon as the track is lost. General scene only, ignored by other scenes. */
-};
+/* struct wifi_radar_cfg is scene specific, see the scene header */
+#if defined(CONFIG_RADAR_M_FRIDGE_SCENE)
+#include "wifi_radar_cfg_m_fridge.h"
+#else
+#include "wifi_radar_cfg_general.h"
+#endif
 
 struct wifi_radar_result {
 	float dis_trk;		/* tracked target distance (m), 0 when no track */
@@ -40,8 +41,13 @@ void wifi_radar_algo_deinit(void);
 /* Feed one assembled radar report (struct rtw_event_radar_proc_rpt_info + data) with its AGC gains. */
 void wifi_radar_rpt_hdl(u8 *radar_buffer, float aagc_gain, float *dagc_gain_array);
 
+/* Get the current algorithm config (defaults until set). To change some fields, get the config first,
+ * modify them, then set it back, so the fields not touched keep their current value.
+ * Returns RTK_FAIL on NULL cfg or if the config can not be read from the wifi driver. */
+s32 wifi_radar_get_cfg(struct wifi_radar_cfg *cfg);
+
 /* Set algorithm config, may be called at any time, takes effect from the next window.
- * Returns RTK_FAIL (config unchanged) on NULL cfg or out-of-range value. */
+ * Returns RTK_FAIL (config unchanged) on NULL cfg or any out-of-range value. */
 s32 wifi_radar_set_cfg(const struct wifi_radar_cfg *cfg);
 
 /* Get the latest window result (one per window, ~240ms at trig_period 15ms). Newer window overwrites
