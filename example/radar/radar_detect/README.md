@@ -15,7 +15,7 @@ None
 	```
 2. Use menuconfig and select `CONFIG WIFI`->`Enable WIFI RADAR`.
 
-3. Radar scene: default is `General scene`. For other scenes (e.g. M fridge) add `CONFIG_RADAR_M_FRIDGE_SCENE=y` to `prj.conf`.
+3. Radar scene: select by the `RADAR scene` choice in menuconfig, or add `CONFIG_RADAR_<SCENE>_SCENE=y` to `prj.conf`.
 
 4. Build and Download:
    * Refer to the SDK Examples section of the online documentation to generate images [cmd: `./ameba.py build -a radar_detect`].
@@ -26,24 +26,27 @@ None
 
 # API usage
 
-The algorithm API is declared in `component/sensing_algo/include/wifi_radar_api.h`:
+The algorithm API is declared in `component/sensing_algo/include/wifi_radar_api.h`, `struct wifi_radar_cfg` and `struct wifi_radar_result` are scene specific
+(`wifi_radar_cfg_<scene>.h`), see `example_radar_cfg_<scene>.c` for the config example and `radar_cfg_<scene>.md` for the parameter description of each scene:
 
 ```C
-struct wifi_radar_cfg cfg = {.sustained_time = 10};   /* s, 0~60, General scene only */
+struct wifi_radar_cfg cfg;
 struct wifi_radar_result res;
 
-wifi_radar_set_cfg(&cfg);       /* once, may be called again at any time */
+wifi_radar_get_cfg(&cfg);       /* get first, then modify the fields needed */
+wifi_radar_set_cfg(&cfg);       /* may be called again at any time */
 wifi_radar_algo_init();         /* before radar enable */
 /* for each assembled radar report */
 wifi_radar_rpt_hdl(buf, aagc_gain, dagc_gain);
 if (wifi_radar_get_result(&res) == RTK_SUCCESS) {
-	/* one result per window (~240ms at trig_period 15ms): res.dis_trk (m), res.is_human, res.rssi (dBm) */
+	/* one result per window (~240ms at trig_period 15ms)
+	 * General: res.dis_trk (m), res.is_human, res.rssi (dBm); M fridge: res.light_on */
 }
 wifi_radar_algo_deinit();       /* after radar disable */
 ```
 
-* `sustained_time`: after the target is lost, `dis_trk` keeps the kalman prediction for this time, then is cleared to 0.
-* `dis_trk` is 0 when no track; `rssi` is -100 dBm when no near target in the window.
+* General: `dis_trk` is 0 when no track; `rssi` is -100 dBm when no near target in the window.
+* M fridge: `light_on` is the current light state (after hold), the same as signaled to the fridge host MCU.
 * All APIs must be called from the thread that calls `wifi_radar_rpt_hdl`.
 
 # Expect result
@@ -52,6 +55,12 @@ In General scene, one result line is printed per window:
 
 	```
 	[radar] dis_trk = 1.234 m, is_human = 1, rssi = -45.678 dBm
+	```
+
+In M fridge scene, one line is printed on each light change:
+
+	```
+	[radar] light_on = 1
 	```
 
 `AT+RADDBG=radar_result_debug,1` adds a verbose result log (nn_rate, near baseline power) from the radar library.
